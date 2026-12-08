@@ -42,7 +42,7 @@ function Summary({ quote, error, editable }: { quote?: Quote; error?: string; ed
           return (
             <li key={lineKey(i)} className="flex gap-3 py-4 sm:gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={i.preview ?? mockup(i.brand, i.garment, i.colour)} alt="" className="h-24 w-[76px] shrink-0 bg-line object-cover sm:h-28 sm:w-[90px]" />
+              <img src={i.preview ?? i.photo ?? mockup(i.brand, i.garment, i.colour)} alt="" className="h-24 w-[76px] shrink-0 bg-line object-cover sm:h-28 sm:w-[90px]" />
               <div className="min-w-0 flex-1 text-sm">
                 <p>{i.name}{i.designId && ' · Custom print'}</p>
                 <p className="text-muted">{GARMENT_COLOURS[i.colour].name} · {i.size} · Qty {i.quantity}</p>

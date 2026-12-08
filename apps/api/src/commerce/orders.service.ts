@@ -3,12 +3,16 @@ import { type Prisma } from '@platform/database';
 import { canTransition } from '@platform/shared';
 import type { OrderStatus, OrderView } from '@platform/types';
 import { randomInt } from 'node:crypto';
+import type { Owner } from '../auth/ownership';
 import { PrismaService } from '../prisma.service';
 import { type ItemInput, PricingService } from './pricing.service';
 import { RazorpayService } from './razorpay.service';
 
 type Tx = Prisma.TransactionClient;
 const HOLD_MINUTES = 30;
+// Unpaid cash orders hold stock, so one buyer may only have a few open at once.
+const MAX_OPEN_COD = 3;
+const CLOSED = ['DELIVERED', 'CANCELLED', 'RETURN_REQUESTED', 'RETURNED', 'REFUND_PROCESSING', 'REFUNDED'] as const;
 
 export interface PlaceOrder {
   items: ItemInput[];
@@ -70,7 +74,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     for (const { id } of stale) await this.transition(id, 'CANCELLED', { note: 'Payment not received in time' });
   }
 
-  async place(input: PlaceOrder, userId?: string) {
+  async place(input: PlaceOrder, owner: Owner) {
+    const { userId } = owner;
     const existing = await this.prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (existing) {
       if (existing.email !== input.email) throw new ConflictException('Please refresh and try again');
@@ -78,7 +83,14 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     }
     if (input.paymentMethod === 'RAZORPAY' && !this.razorpay.enabled) throw new BadRequestException('Online payment is not available yet');
 
-    const quote = await this.pricing.quote(input.items, input.couponCode, input.email);
+    if (input.paymentMethod === 'COD') {
+      const open = await this.prisma.order.count({
+        where: { paymentMethod: 'COD', status: { notIn: [...CLOSED] }, OR: [{ email: input.email }, { phone: input.address.phone }] },
+      });
+      if (open >= MAX_OPEN_COD) throw new BadRequestException('You have several cash orders on the way. Please wait for one to arrive.');
+    }
+
+    const quote = await this.pricing.quote(input.items, owner, input.couponCode, input.email);
     const number = `RM${new Date().toISOString().slice(2, 10).replaceAll('-', '')}${randomInt(100000, 1000000)}`;
     const online = input.paymentMethod === 'RAZORPAY';
     const hasCustom = quote.lines.some((l) => l.input.designId);
@@ -120,7 +132,12 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       await tx.orderStatusHistory.create({ data: { orderId: created.id, to: created.status } });
       await tx.payment.create({ data: { orderId: created.id, method: input.paymentMethod, amount: quote.total } });
       if (quote.coupon) {
-        await tx.coupon.update({ where: { id: quote.coupon.id }, data: { usedCount: { increment: 1 } } });
+        // Conditional update: simultaneous orders cannot take a coupon past its limit.
+        const { count } = await tx.coupon.updateMany({
+          where: { id: quote.coupon.id, usedCount: quote.coupon.usedCount },
+          data: { usedCount: { increment: 1 } },
+        });
+        if (count !== 1) throw new ConflictException('The coupon was just used; please try again');
         await tx.couponRedemption.create({ data: { couponId: quote.coupon.id, orderId: created.id, email: input.email } });
       }
       return created;

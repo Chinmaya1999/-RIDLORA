@@ -48,9 +48,9 @@ export class CommerceController {
 
   @Post('checkout/quote')
   @HttpCode(200)
-  async quote(@Body() body: unknown) {
+  async quote(@Body() body: unknown, @Req() request: Request) {
     const { items, couponCode } = parse(quoteSchema, body);
-    return PricingService.publicQuote(await this.pricing.quote(items, couponCode));
+    return PricingService.publicQuote(await this.pricing.quote(items, await this.sessions.owner(request), couponCode));
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -58,7 +58,7 @@ export class CommerceController {
   async place(@Body() body: unknown, @Req() request: Request) {
     const input = parse(orderSchema, body);
     if (input.paymentMethod === 'COD' && !codEnabled()) throw new BadRequestException('Cash on delivery is not available');
-    return this.orders.place(input, (await this.sessions.user(request))?.id);
+    return this.orders.place(input, await this.sessions.owner(request));
   }
 
   @Post('payments/razorpay/verify')

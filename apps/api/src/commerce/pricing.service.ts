@@ -3,6 +3,7 @@ import { type Prisma } from '@platform/database';
 import { CUSTOM_PRINT_SURCHARGE, MAX_QUANTITY, couponDiscount, gstRateBps, includedTax, lineTotal, shippingFor } from '@platform/shared';
 import { COLOUR_CODES, SIZE_CODES, type Quote } from '@platform/types';
 import { z } from 'zod';
+import { type Owner, owns } from '../auth/ownership';
 import { PrismaService } from '../prisma.service';
 
 export const objectId = z.string().regex(/^[0-9a-f]{24}$/);
@@ -37,7 +38,7 @@ export interface PricedLine {
 export class PricingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async line(input: ItemInput): Promise<PricedLine> {
+  async line(input: ItemInput, owner: Owner): Promise<PricedLine> {
     const variant = await this.prisma.productVariant.findFirst({
       where: {
         active: true,
@@ -62,8 +63,8 @@ export class PricingService {
     let design: Prisma.JsonValue | undefined;
     if (input.designId) {
       const saved = await this.prisma.customDesign.findUnique({ where: { id: input.designId } });
-      if (!saved || saved.productId !== product.id || saved.colour !== input.colour) {
-        throw new BadRequestException('A custom design in your bag does not match its garment');
+      if (!saved || !owns(owner, { userId: saved.userId, guestHash: saved.guestTokenHash }) || saved.productId !== product.id || saved.colour !== input.colour) {
+        throw new BadRequestException('A custom design in your bag is not available. Please save it again.');
       }
       const surfaces = (saved.document as { surfaces: { layers: unknown[] }[] }).surfaces;
       customCharge = surfaces.filter((s) => s.layers.length > 0).length * CUSTOM_PRINT_SURCHARGE;
@@ -100,8 +101,8 @@ export class PricingService {
     return coupon;
   }
 
-  async quote(items: ItemInput[], couponCode?: string, email?: string) {
-    const lines = await Promise.all(items.map((i) => this.line(i)));
+  async quote(items: ItemInput[], owner: Owner, couponCode?: string, email?: string) {
+    const lines = await Promise.all(items.map((i) => this.line(i, owner)));
     const subtotal = lines.reduce((sum, l) => sum + l.total, 0);
     const coupon = await this.coupon(couponCode, subtotal, email);
     const discount = coupon ? couponDiscount(coupon, subtotal) : 0;

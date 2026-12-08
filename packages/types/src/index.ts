@@ -32,7 +32,17 @@ export interface HealthResponse {
   database: 'up' | 'down';
 }
 
+export interface ProductPhoto {
+  url: string;
+  /** Null when the photo is not specific to one colour. */
+  colour: ColourCode | null;
+  alt: string;
+  /** Concept imagery rather than a photograph of real stock. */
+  concept: boolean;
+}
+
 export interface ProductCard {
+  photos: ProductPhoto[];
   slug: string;
   name: string;
   brand: BrandCode;

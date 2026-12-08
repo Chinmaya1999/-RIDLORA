@@ -24,6 +24,7 @@ export interface ProductRecord {
   careDetails: string | null;
   brand: { code: ProductCard['brand'] };
   category: { slug: string; garmentType: ProductCard['garmentType'] };
+  images?: { storageKey: string; altText: string; isConcept: boolean | null; colour: { code: ProductCard['colours'][number] } | null }[];
   variants: {
     colour: { code: ProductCard['colours'][number] };
     size: { code: ProductDetail['variants'][number]['size'] };
@@ -44,6 +45,7 @@ export function toCard(product: ProductRecord): ProductCard {
     compareAtPrice: onSale ? product.basePrice : null,
     colours: COLOUR_CODES.filter((c) => colours.has(c)),
     isSample: product.isSample,
+    photos: (product.images ?? []).map((i) => ({ url: `/api/v1/media/${i.storageKey}`, colour: i.colour?.code ?? null, alt: i.altText, concept: !!i.isConcept })),
   };
 }
 

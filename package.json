@@ -25,9 +25,11 @@
     "db:push": "npm run push -w @platform/database",
     "db:seed": "npm run seed -w @platform/database",
     "db:sample": "npm run sample -w @platform/database",
+    "db:photos": "npm run photos -w @platform/database",
     "db:sample:remove": "npm run sample:remove -w @platform/database",
     "mockups": "node scripts/render-mockups.mjs",
-    "admin:create": "npm run build:packages && npm run admin:create -w @platform/api --"
+    "admin:create": "npm run build:packages && npm run admin:create -w @platform/api --",
+    "security:check": "node scripts/security-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
@@ -38,9 +40,9 @@
     "eslint": "^9.0.0",
     "eslint-plugin-react-hooks": "^7.0.0",
     "globals": "^16.0.0",
+    "sharp": "^0.35.6",
     "typescript": "~5.9.0",
     "typescript-eslint": "^8.0.0",
-    "vitest": "~3.2.4",
-    "sharp": "^0.34.0"
+    "vitest": "~3.2.4"
   }
 }

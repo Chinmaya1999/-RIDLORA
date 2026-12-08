@@ -11,7 +11,8 @@
     "push": "node --env-file=../../.env ../../node_modules/prisma/build/index.js db push --skip-generate && node --env-file=../../.env scripts/apply-constraints.mjs",
     "seed": "npm run build && node --env-file=../../.env dist/seed.js",
     "sample": "npm run build && node --env-file=../../.env dist/seed-sample.js",
-    "sample:remove": "npm run build && node --env-file=../../.env dist/seed-sample.js --remove"
+    "sample:remove": "npm run build && node --env-file=../../.env dist/seed-sample.js --remove",
+    "photos": "prisma generate && node --env-file=../../.env scripts/import-photos.mjs"
   },
   "dependencies": {
     "@platform/shared": "*",

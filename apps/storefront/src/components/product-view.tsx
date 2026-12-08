@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/client';
-import { VIEWS, type View, mockup } from '../lib/media';
+import { VIEWS, type View, mockup, photosFor } from '../lib/media';
 import { useReady, useShop } from '../lib/store';
 import { Hanging, Pattern } from './atelier';
 import { Icon } from './chrome';
@@ -18,6 +18,7 @@ interface Review { rating: number; body: string | null; name: string }
 export function ProductView({ product, initialColour }: { product: ProductDetail; initialColour: ColourCode }) {
   const [colour, setColour] = useState(initialColour);
   const [view, setView] = useState<View>('front');
+  const [shot, setShot] = useState(0);
   const [size, setSize] = useState<SizeCode | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState('');
@@ -40,25 +41,34 @@ export function ProductView({ product, initialColour }: { product: ProductDetail
   function addToBag(buyNow: boolean) {
     if (!size || !sizes.find((s) => s.size === size)?.inStock) return setError('Please choose an available size.');
     setError('');
-    add({ brand: product.brand, section, slug: product.slug, name: product.name, garment: product.garmentType, colour, size, quantity, price: product.price });
+    add({ photo: photos[0]?.url, brand: product.brand, section, slug: product.slug, name: product.name, garment: product.garmentType, colour, size, quantity, price: product.price });
     if (buyNow) {
       setOpen(false);
       router.push('/checkout');
     }
   }
 
-  const image = mockup(product.brand, product.garmentType, colour, view);
+  const photos = photosFor(product, colour);
+  const photo = photos[Math.min(shot, photos.length - 1)];
+  const image = photo?.url ?? mockup(product.brand, product.garmentType, colour, view);
 
   return (
     <div className="mx-auto grid max-w-[1500px] grid-cols-[minmax(0,1fr)] gap-10 px-4 py-8 md:grid-cols-[1.35fr_1fr] md:px-8">
       <div className="flex min-w-0 flex-col md:flex-row md:items-start md:gap-3">
         <div className="order-2 mt-3 grid grid-cols-3 gap-3 md:order-1 md:mt-0 md:flex md:w-24 md:shrink-0 md:flex-col">
-          {VIEWS.map((v) => (
-            <button key={v} type="button" onClick={() => setView(v)} aria-pressed={v === view} aria-label={`${v} view`} className="card-cloth aspect-[4/5] min-w-0 overflow-hidden aria-pressed:outline-2 aria-pressed:outline-ink">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={mockup(product.brand, product.garmentType, colour, v)} alt="" className="h-full w-full object-cover" />
-            </button>
-          ))}
+          {photos.length
+            ? photos.map((p, i) => (
+                <button key={p.url} type="button" onClick={() => { setShot(i); setZoom(null); }} aria-pressed={p === photo} aria-label={`Photo ${i + 1}`} className="aspect-[4/5] min-w-0 overflow-hidden aria-pressed:outline-2 aria-pressed:outline-ink">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.url} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))
+            : VIEWS.map((v) => (
+                <button key={v} type="button" onClick={() => setView(v)} aria-pressed={v === view} aria-label={`${v} view`} className="card-cloth aspect-[4/5] min-w-0 overflow-hidden aria-pressed:outline-2 aria-pressed:outline-ink">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={mockup(product.brand, product.garmentType, colour, v)} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
         </div>
         <figure className="order-1 min-w-0 flex-1 md:order-2">
           <div
@@ -76,17 +86,17 @@ export function ProductView({ product, initialColour }: { product: ProductDetail
             <AnimatePresence initial={false}>
               <motion.div key={image} initial={{ opacity: 0, rotate: 3 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.55 }} style={{ transformOrigin: '50% 0%' }} className="absolute inset-0">
                 <div className="h-full w-full transition-transform duration-300" style={zoom ? { transform: 'scale(2.1)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}>
-                  {view === 'detail' ? (
+                  {photo || view === 'detail' ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt={`${product.name}, ${GARMENT_COLOURS[colour].name}, embroidery detail`} className="h-full w-full object-cover" />
+                    <img src={image} alt={`${product.name}, ${GARMENT_COLOURS[colour].name}`} className="h-full w-full object-cover" />
                   ) : (
-                    <Hanging brand={product.brand} garment={product.garmentType} colour={colour} view={view} alt={`${product.name}, ${GARMENT_COLOURS[colour].name}, ${view} view`} className="h-full w-full" />
+                    <Hanging brand={product.brand} garment={product.garmentType} colour={colour} view={view === 'back' ? 'back' : 'front'} alt={`${product.name}, ${GARMENT_COLOURS[colour].name}, ${view} view`} className="h-full w-full" />
                   )}
                 </div>
               </motion.div>
             </AnimatePresence>
           </div>
-          <figcaption className="mt-3 text-center text-xs text-muted">Hover or tap to zoom · Computer-generated preview; the finished garment may differ.</figcaption>
+          <figcaption className="mt-3 text-center text-xs text-muted">Hover or tap to zoom{photo ? (photo.concept && ' · AI-generated concept photo; the finished garment may differ.') : ' · Drawing: this colour has not been photographed yet.'}</figcaption>
         </figure>
       </div>
 
@@ -103,7 +113,7 @@ export function ProductView({ product, initialColour }: { product: ProductDetail
         <p className="mt-8 text-[11px] uppercase tracking-[0.25em]">Colour: {GARMENT_COLOURS[colour].name}</p>
         <div className="mt-3 flex gap-3">
           {product.colours.map((c) => (
-            <button key={c} type="button" onClick={() => { setColour(c); setSize(null); }} aria-label={GARMENT_COLOURS[c].name} aria-pressed={c === colour} className="spool size-11 rounded-full ring-1 ring-black/25 transition-transform aria-pressed:scale-110 aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-offset-4 aria-pressed:ring-offset-raised" style={{ backgroundColor: GARMENT_COLOURS[c].hex }} />
+            <button key={c} type="button" onClick={() => { setColour(c); setSize(null); setShot(0); setZoom(null); }} aria-label={GARMENT_COLOURS[c].name} aria-pressed={c === colour} className="spool size-11 rounded-full ring-1 ring-black/25 transition-transform aria-pressed:scale-110 aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-offset-4 aria-pressed:ring-offset-raised" style={{ backgroundColor: GARMENT_COLOURS[c].hex }} />
           ))}
         </div>
 

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ORDER_STATUSES, SIZE_CODES } from '@platform/types';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -9,6 +9,8 @@ import { RazorpayService } from '../commerce/razorpay.service';
 import { token } from '../common/crypto';
 import { parse } from '../common/validate';
 import { PrismaService } from '../prisma.service';
+import { imageInfo } from '../designs/image-info';
+import { MAX_PHOTOS, MIN_PHOTOS, newPhotosSchema, photoSchema } from './product-photos';
 
 type AdminRequest = Request & { actorId: string };
 const NOT_REVENUE = ['PENDING_PAYMENT', 'PAYMENT_FAILED', 'CANCELLED', 'REFUND_PROCESSING', 'REFUNDED', 'RETURNED'] as const;
@@ -164,12 +166,13 @@ export class AdminController {
   @Get('products')
   async products() {
     const products = await this.prisma.product.findMany({
-      include: { brand: true, category: true, variants: { include: { colour: true, size: true, sku: { include: { inventory: true } } } } },
+      include: { brand: true, category: true, images: { orderBy: { position: 'asc' }, include: { colour: true } }, variants: { include: { colour: true, size: true, sku: { include: { inventory: true } } } } },
       orderBy: { createdAt: 'desc' },
     });
     return products.map((p) => ({
       id: p.id, name: p.name, brand: p.brand.name, category: p.category.name, price: p.basePrice, salePrice: p.salePrice,
       status: p.status, featured: p.featured, isSample: p.isSample,
+      photos: p.images.map((i) => ({ id: i.id, url: `/api/v1/media/${i.storageKey}`, colour: i.colour?.code ?? null, concept: !!i.isConcept })),
       stock: p.variants.flatMap((v) => (v.sku?.inventory ? [{ inventoryId: v.sku.inventory.id, sku: v.sku.code, colour: v.colour.code, size: v.size.code, onHand: v.sku.inventory.onHand, reserved: v.sku.inventory.reserved }] : [])),
     }));
   }
@@ -180,8 +183,9 @@ export class AdminController {
     const input = parse(z.object({
       brand: z.enum(['men', 'women']), category: z.string().max(40), name: z.string().trim().min(3).max(100),
       description: z.string().trim().min(10).max(3000), price: rupees, fabricDetails: z.string().max(300).optional(),
-      careDetails: z.string().max(300).optional(), sizes: z.array(z.enum(SIZE_CODES)).min(1),
+      careDetails: z.string().max(300).optional(), sizes: z.array(z.enum(SIZE_CODES)).min(1), photos: newPhotosSchema,
     }), body);
+    const photos = await this.checkUploads(input.photos);
     const category = await this.prisma.category.findFirst({ where: { slug: input.category, brand: { is: { slug: input.brand } } }, include: { brand: true } });
     if (!category) throw new BadRequestException('Unknown category');
     const slug = `${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${token(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
@@ -201,7 +205,8 @@ export class AdminController {
         await this.prisma.inventory.create({ data: { skuId: sku.id } });
       }
     }
-    await this.audit(request, 'product.create', 'Product', product.id);
+    await this.attach(product.id, input.name, photos, 0);
+    await this.audit(request, 'product.create', 'Product', product.id, { photos: photos.length });
     return { id: product.id };
   }
 
@@ -213,8 +218,92 @@ export class AdminController {
       name: z.string().trim().min(3).max(100).optional(), basePrice: rupees.optional(), salePrice: rupees.nullable().optional(),
       status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).optional(), featured: z.boolean().optional(), isSample: z.literal(false).optional(),
     }), body);
+    if (changes.status === 'ACTIVE') {
+      const count = await this.prisma.productImage.count({ where: { productId: parse(objectId, id) } });
+      if (count < MIN_PHOTOS) throw new BadRequestException(`Add at least ${MIN_PHOTOS} photos before publishing`);
+    }
     await this.prisma.product.update({ where: { id: parse(objectId, id) }, data: changes });
     await this.audit(request, 'product.update', 'Product', id, changes);
+  }
+
+  // ---------- product photos ----------
+
+  /** Stores one picture; it appears on the shop only once attached to a product. */
+  @Requires('products:write')
+  @Post('images')
+  async uploadImage(@Req() request: AdminRequest) {
+    const data: unknown = request.body;
+    if (!Buffer.isBuffer(data)) throw new BadRequestException('Send a PNG or JPEG image');
+    const info = imageInfo(data);
+    if (!info || info.width < 400 || info.height < 400 || info.width > 6000 || info.height > 6000) throw new BadRequestException('Photos must be PNG or JPEG, between 400 and 6000 pixels on each side');
+    const key = token(24);
+    await this.prisma.fileBlob.create({ data: { key, mimeType: info.mime, data: new Uint8Array(data) } });
+    return { key, width: info.width, height: info.height };
+  }
+
+  @Requires('products:write')
+  @Post('products/:id/photos')
+  async addPhotos(@Param('id') id: string, @Body() body: unknown, @Req() request: AdminRequest) {
+    const { photos } = parse(z.object({ photos: z.array(photoSchema).min(1).max(MAX_PHOTOS) }), body);
+    const product = await this.prisma.product.findUniqueOrThrow({ where: { id: parse(objectId, id) }, include: { images: true } });
+    if (product.images.length + photos.length > MAX_PHOTOS) throw new BadRequestException(`A product can have up to ${MAX_PHOTOS} photos`);
+    const checked = await this.checkUploads(photos);
+    const next = Math.max(-1, ...product.images.map((i) => i.position)) + 1;
+    await this.attach(product.id, product.name, checked, next);
+    await this.audit(request, 'product.photos.add', 'Product', id, { count: photos.length });
+    return { added: photos.length };
+  }
+
+  @Requires('products:write')
+  @Post('photos/:id/first')
+  @HttpCode(204)
+  async makeFirst(@Param('id') id: string, @Req() request: AdminRequest) {
+    const image = await this.prisma.productImage.findUniqueOrThrow({ where: { id: parse(objectId, id) } });
+    const others = await this.prisma.productImage.findMany({ where: { productId: image.productId }, orderBy: { position: 'asc' } });
+    for (const [position, other] of [image, ...others.filter((o) => o.id !== image.id)].entries()) {
+      await this.prisma.productImage.update({ where: { id: other.id }, data: { position } });
+    }
+    await this.audit(request, 'product.photos.order', 'Product', image.productId);
+  }
+
+  @Requires('products:write')
+  @Delete('photos/:id')
+  @HttpCode(204)
+  async removePhoto(@Param('id') id: string, @Req() request: AdminRequest) {
+    const image = await this.prisma.productImage.findUniqueOrThrow({ where: { id: parse(objectId, id) }, include: { product: true } });
+    const count = await this.prisma.productImage.count({ where: { productId: image.productId } });
+    if (image.product.status === 'ACTIVE' && count <= MIN_PHOTOS) throw new BadRequestException(`A published product needs at least ${MIN_PHOTOS} photos. Add another first.`);
+    await this.prisma.productImage.delete({ where: { id } });
+    if (!(await this.prisma.productImage.findFirst({ where: { storageKey: image.storageKey } }))) {
+      await this.prisma.fileBlob.deleteMany({ where: { key: image.storageKey } });
+    }
+    await this.audit(request, 'product.photos.remove', 'Product', image.productId);
+  }
+
+  /** Every key must be a stored picture that no product uses yet. */
+  private async checkUploads(photos: { key: string; colour: string | null }[]) {
+    const keys = photos.map((p) => p.key);
+    const [blobs, used, colours] = await Promise.all([
+      this.prisma.fileBlob.findMany({ where: { key: { in: keys } }, select: { key: true, data: true } }),
+      this.prisma.productImage.count({ where: { storageKey: { in: keys } } }),
+      this.prisma.colour.findMany(),
+    ]);
+    // Customer artwork shares the file store, so it is excluded explicitly.
+    const customer = await this.prisma.uploadedAsset.count({ where: { storageKey: { in: keys } } });
+    if (blobs.length !== keys.length || used || customer) throw new BadRequestException('Upload the photos again');
+    return photos.map((p) => {
+      const info = imageInfo(Buffer.from(blobs.find((b) => b.key === p.key)!.data));
+      if (!info) throw new BadRequestException('Upload the photos again');
+      return { key: p.key, colourId: colours.find((c) => c.code === p.colour)?.id, width: info.width, height: info.height };
+    });
+  }
+
+  private async attach(productId: string, name: string, photos: { key: string; colourId?: string; width: number; height: number }[], from: number) {
+    for (const [i, photo] of photos.entries()) {
+      await this.prisma.productImage.create({
+        data: { productId, colourId: photo.colourId, view: 'LIFESTYLE', storageKey: photo.key, altText: name, width: photo.width, height: photo.height, position: from + i },
+      });
+    }
   }
 
   @Requires('inventory:write')

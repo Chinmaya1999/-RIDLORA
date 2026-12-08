@@ -4,13 +4,15 @@ import { BRANDS, GARMENT_COLOURS, formatINR } from '@platform/shared';
 import type { ColourCode, ProductCard } from '@platform/types';
 import Link from 'next/link';
 import { useState } from 'react';
+import { leadColour, photosFor } from '../lib/media';
 import { useReady, useShop } from '../lib/store';
 import { Hanging, Pattern } from './atelier';
 import { Icon } from './chrome';
 
-export function ProductTile({ product, colour, index = 0 }: { product: ProductCard; colour?: ColourCode; index?: number }) {
+export function ProductTile({ product, colour }: { product: ProductCard; colour?: ColourCode }) {
   const [picked, setPicked] = useState<ColourCode | null>(null);
-  const shown = picked ?? colour ?? product.colours[index % product.colours.length] ?? 'JET_BLACK';
+  const shown = picked ?? colour ?? leadColour(product);
+  const [first, second] = photosFor(product, shown);
   const section = BRANDS[product.brand].slug;
   const href = `/${section}/product/${product.slug}?colour=${GARMENT_COLOURS[shown].slug}`;
   const id = `${section}/${product.slug}`;
@@ -21,10 +23,24 @@ export function ProductTile({ product, colour, index = 0 }: { product: ProductCa
   return (
     <article data-brand={product.brand} className="turn-card group !bg-transparent !bg-none">
       <div data-brand={product.brand} className="card-cloth stitched relative overflow-hidden text-[#3a342b]">
-        <Pattern brand={product.brand} opacity={0.1} ink="#6b5a45" />
-        <Link href={href} aria-label={product.name} className="relative block px-3 pt-3 pb-8 [perspective:900px]">
-          <Hanging brand={product.brand} garment={product.garmentType} colour={shown} alt={`${product.name} in ${GARMENT_COLOURS[shown].name}`} turn />
-        </Link>
+        {first ? (
+          <Link href={href} aria-label={product.name} className="relative block aspect-[4/5] overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={first.url} alt={`${product.name} in ${GARMENT_COLOURS[shown].name}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+            {second && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={second.url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-700 group-hover:opacity-100" />
+            )}
+          </Link>
+        ) : (
+          <>
+            <Pattern brand={product.brand} opacity={0.1} ink="#6b5a45" />
+            <Link href={href} aria-label={product.name} className="relative block px-3 pt-3 pb-8 [perspective:900px]">
+              <Hanging brand={product.brand} garment={product.garmentType} colour={shown} alt={`${product.name} in ${GARMENT_COLOURS[shown].name}`} turn />
+            </Link>
+            <span className="absolute bottom-7 left-3 text-[9px] tracking-[0.2em] uppercase opacity-60">Drawing</span>
+          </>
+        )}
         <button type="button" onClick={() => toggle(id)} aria-pressed={ready && wished} aria-label="Save to wishlist" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-white/90 text-black shadow">
           <Icon name="heart" className={`size-4 ${ready && wished ? 'fill-current' : ''}`} />
         </button>
@@ -54,7 +70,7 @@ export function ProductGrid({ products, colour }: { products: ProductCard[] | nu
   if (products.length === 0) return <p className="py-16 text-center text-muted">No products here yet.</p>;
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-12 md:grid-cols-4 md:gap-x-5">
-      {products.map((p, i) => <ProductTile key={`${p.brand}-${p.slug}`} product={p} colour={colour} index={i} />)}
+      {products.map((p) => <ProductTile key={`${p.brand}-${p.slug}`} product={p} colour={colour} />)}
     </div>
   );
 }

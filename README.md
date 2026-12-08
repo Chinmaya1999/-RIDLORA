@@ -34,6 +34,8 @@ If this folder is on a FAT32/exFAT drive, run `npm run clean:appledouble` when a
 
 Master logos are in `brand-assets/` and are never edited. `npm run mockups` rebuilds `apps/storefront/public/brand` and `public/products` from them. These images are computer renders, not photographs; replace them with real product photography before selling.
 
+`npm run db:photos` attaches the lookbook photos in `brand-assets/catalogue` to sample products that have no photos. They are AI-generated concepts and the shop labels them so. `scripts/prepare-photos.mjs` rebuilds them from `brand-assets/lookbook`.
+
 ## Layout
 
 | Path | Contents |

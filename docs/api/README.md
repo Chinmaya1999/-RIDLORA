@@ -27,3 +27,15 @@ Only active products are returned; sample products are hidden when `NODE_ENV=pro
 
 ## Admin (permission required)
 `GET /admin/summary|orders|orders/:id|products|coupons|reviews|customers|subscribers` · `POST /admin/orders/:id/status|refund` · `POST /admin/designs/:id/review` · `POST /admin/products|coupons` · `PATCH /admin/products/:id|inventory/:id|coupons/:id|reviews/:id`
+
+## Product photos
+
+| Method and path | Use |
+|---|---|
+| GET `/api/v1/media/:key` | Public product photo |
+| POST `/api/v1/admin/images` | Staff: upload one raw PNG or JPEG |
+| POST `/api/v1/admin/products/:id/photos` | Staff: attach uploaded photos |
+| POST `/api/v1/admin/photos/:id/first` | Staff: make main photo |
+| DELETE `/api/v1/admin/photos/:id` | Staff: remove; a published product keeps at least 2 |
+
+Creating a product requires `photos` (2 to 20).

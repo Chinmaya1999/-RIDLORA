@@ -8,6 +8,7 @@ import { Parallax, Reveal } from '../components/motion';
 import { ProductGrid } from '../components/product-card';
 import { Rail } from '../components/rail';
 import { Seam } from '../components/seam';
+import { FittingRoom } from '../components/fitting-room';
 import { listProducts } from '../lib/api';
 import { campaignFor } from '../lib/campaign';
 import { mockup } from '../lib/media';
@@ -36,6 +37,8 @@ export default async function HomePage() {
   return (
     <>
       <Seam campaigns={{ RIDLORA: campaignFor('RIDLORA'), MORVIKAFASHION: campaignFor('MORVIKAFASHION') }} />
+
+      <FittingRoom products={newest} />
 
       <section className="overflow-hidden bg-[#e9e3d8] py-20">
         <div className="mx-auto max-w-[1500px] px-4 md:px-8">

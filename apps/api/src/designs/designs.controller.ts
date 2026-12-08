@@ -5,7 +5,9 @@ import { printZones } from '@platform/shared';
 import { COLOUR_CODES, SIZE_CODES } from '@platform/types';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { owns } from '../auth/ownership';
 import { SessionService } from '../auth/session.service';
+import { Budget } from '../common/limits';
 import { objectId } from '../commerce/pricing.service';
 import { sha256, token } from '../common/crypto';
 import { parse } from '../common/validate';
@@ -24,22 +26,33 @@ const saveSchema = z.object({
   originalIds: z.array(objectId).max(60),
 });
 
+const MB = 1024 * 1024;
+// Stops anyone filling the database. The shop-wide cap holds even if addresses are faked.
+const perVisitor = new Budget(150 * MB, 60 * 60_000);
+const shopWide = new Budget(1000 * MB, 24 * 60 * 60_000);
+
 @Controller()
 export class DesignsController {
   constructor(private readonly prisma: PrismaService, private readonly sessions: SessionService) {}
 
   @Throttle({ default: { limit: 40, ttl: 60_000 } })
   @Post('uploads')
-  async upload(@Req() request: Request) {
+  async upload(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const data: unknown = request.body;
     if (!Buffer.isBuffer(data)) throw new BadRequestException('Send a PNG or JPEG image');
     const info = imageInfo(data);
     if (!info || info.width < 1 || info.height < 1 || info.width > 8000 || info.height > 8000) throw new BadRequestException('Send a PNG or JPEG up to 8000 pixels');
+    const busy = 'Upload limit reached. Please try again later.';
+    perVisitor.check(request.ip ?? '', data.length, busy);
+    shopWide.check('all', data.length, busy);
+    perVisitor.add(request.ip ?? '', data.length);
+    shopWide.add('all', data.length);
+    const guest = this.sessions.ensureGuest(request, response);
     const key = token(24);
     await this.prisma.fileBlob.create({ data: { key, mimeType: info.mime, data: new Uint8Array(data) } });
     const asset = await this.prisma.uploadedAsset.create({
       data: {
-        userId: (await this.sessions.user(request))?.id, kind: 'CUSTOMER_UPLOAD', storageKey: key,
+        userId: (await this.sessions.user(request))?.id, kind: 'CUSTOMER_UPLOAD', storageKey: key, ownerHash: guest,
         mimeType: info.mime, byteSize: data.length, width: info.width, height: info.height, checksum: sha256(data.toString('base64')),
       },
     });
@@ -80,13 +93,18 @@ export class DesignsController {
     const imageIds = used.flatMap((s) => s.layers.flatMap((l) => (l.type === 'image' ? [l.assetId] : [])));
     if (!imageIds.every((id) => input.originalIds.includes(id))) throw new BadRequestException('An uploaded image is missing');
     const assets = await this.prisma.uploadedAsset.findMany({ where: { id: { in: ids } } });
-    if (assets.length !== new Set(ids).size) throw new BadRequestException('An uploaded file is missing');
+    const owner = await this.sessions.owner(request);
+    // Ids can be guessed, so each file must also belong to the caller. Same answer for both failures.
+    const mine = assets.every((a) => owns(owner, { userId: a.userId, guestHash: a.ownerHash }));
+    // A new preview or print file cannot be one that another design already uses.
+    const reused = assets.some((a) => a.designId && !input.originalIds.includes(a.id));
+    if (assets.length !== new Set(ids).size || !mine || reused) throw new BadRequestException('An uploaded file is missing. Please add it again.');
 
     const user = await this.sessions.user(request);
     const brandId = product.brandId;
     const design = await this.prisma.customDesign.create({
       data: {
-        userId: user?.id, guestTokenHash: sha256(token()), brandId, productId: product.id, name: input.name,
+        userId: user?.id, guestTokenHash: owner.guest, brandId, productId: product.id, name: input.name,
         colour: input.colour, size: input.size, document: input.document,
       },
     });

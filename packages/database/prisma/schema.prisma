@@ -420,6 +420,7 @@ model ProductImage {
   width      Int
   height     Int
   position   Int       @default(0)
+  isConcept  Boolean?  // AI or concept imagery, labelled as such on the shop
   product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
   colour     Colour?   @relation(fields: [colourId], references: [id])
 
@@ -544,6 +545,7 @@ model UploadedAsset {
   width      Int?
   height     Int?
   checksum   String
+  ownerHash  String? // hashed browser token of the uploader
   createdAt  DateTime      @default(now())
   user       User?         @relation(fields: [userId], references: [id])
   design     CustomDesign? @relation(fields: [designId], references: [id])

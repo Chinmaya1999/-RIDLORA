@@ -1,5 +1,5 @@
 import { GARMENTS, GARMENT_COLOURS } from '@platform/shared';
-import type { BrandCode, ColourCode, GarmentType } from '@platform/types';
+import type { BrandCode, ColourCode, GarmentType, ProductCard } from '@platform/types';
 
 export const VIEWS = ['front', 'back', 'detail'] as const;
 export type View = (typeof VIEWS)[number];
@@ -14,3 +14,13 @@ export const emblem = (brand: BrandCode, onDark = false) =>
 /** The garment alone, on a transparent background. */
 export const cutout = (brand: BrandCode, garment: GarmentType, colour: ColourCode, view: 'front' | 'back' = 'front') =>
   `/products/${brand.toLowerCase()}/${GARMENTS[garment].slug}/${GARMENT_COLOURS[colour].slug}-cut${view === 'back' ? '-back' : ''}.webp`;
+
+/** Uploaded photos for a colour, plus any not tied to a colour. */
+export const photosFor = (product: Pick<ProductCard, 'photos'>, colour: ColourCode) => {
+  const own = product.photos.filter((p) => p.colour === colour);
+  return own.length ? own : product.photos.filter((p) => p.colour === null);
+};
+
+/** The colour to open with: the first one that has been photographed. */
+export const leadColour = (product: Pick<ProductCard, 'photos' | 'colours'>): ColourCode =>
+  product.photos.find((p) => p.colour && product.colours.includes(p.colour))?.colour ?? product.colours[0] ?? 'JET_BLACK';

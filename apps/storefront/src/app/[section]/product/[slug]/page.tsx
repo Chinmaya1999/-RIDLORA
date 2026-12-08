@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ProductGrid } from '../../../../components/product-card';
 import { ProductView } from '../../../../components/product-view';
 import { getProduct, listProducts } from '../../../../lib/api';
-import { mockup } from '../../../../lib/media';
+import { leadColour, mockup, photosFor } from '../../../../lib/media';
 import { brandForSection } from '../../../../lib/sections';
 
 type Props = { params: Promise<{ section: string; slug: string }>; searchParams: Promise<{ colour?: string }> };
@@ -24,12 +24,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
   if (!product) notFound();
 
   const requested = (await searchParams).colour;
-  const colour = product.colours.find((c) => GARMENT_COLOURS[c].slug === requested) ?? product.colours[0] ?? 'JET_BLACK';
+  const colour = product.colours.find((c) => GARMENT_COLOURS[c].slug === requested) ?? leadColour(product);
   const related = (await listProducts({ brand: section }))?.filter((p) => p.slug !== slug).slice(0, 4) ?? [];
   // "<" is escaped so catalogue text cannot close the script element.
   const structured = JSON.stringify({
     '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.description,
-    brand: { '@type': 'Brand', name: BRANDS[product.brand].name }, image: mockup(product.brand, product.garmentType, colour),
+    brand: { '@type': 'Brand', name: BRANDS[product.brand].name }, image: photosFor(product, colour)[0]?.url ?? mockup(product.brand, product.garmentType, colour),
     ...(product.isSample ? {} : { offers: { '@type': 'Offer', priceCurrency: 'INR', price: product.price / 100 } }),
   }).replace(/</g, '\\u003c');
 

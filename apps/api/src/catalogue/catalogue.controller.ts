@@ -7,6 +7,7 @@ import { listQuerySchema, toCard, toDetail } from './mapping';
 const include = {
   brand: { select: { code: true } },
   category: { select: { slug: true, garmentType: true } },
+  images: { orderBy: { position: 'asc' }, include: { colour: { select: { code: true } } } },
   variants: {
     where: { active: true },
     include: {

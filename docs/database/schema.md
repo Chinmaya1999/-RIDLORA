@@ -42,3 +42,5 @@ MongoDB has no foreign keys or migration files. Prisma emulates relation behavio
 `npm run db:seed` creates brands, categories, colours, sizes, roles, permissions and design categories. No products, users or orders.
 
 `npm run db:sample` adds 8 invented products flagged `isSample` for development; `npm run db:sample:remove` deletes them. It refuses to run in production.
+
+`ProductImage.isConcept` marks AI-generated or mock-up pictures; the shop shows a notice under them.

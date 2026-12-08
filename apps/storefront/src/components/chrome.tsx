@@ -152,7 +152,7 @@ export function CartDrawer() {
               {items.map((i) => (
                 <li key={lineKey(i)} className="flex gap-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={i.preview ?? mockup(i.brand, i.garment, i.colour)} alt="" className="h-28 w-[90px] bg-line object-cover" />
+                  <img src={i.preview ?? i.photo ?? mockup(i.brand, i.garment, i.colour)} alt="" className="h-28 w-[90px] bg-line object-cover" />
                   <div className="flex-1 text-sm">
                     <p>{i.name}{i.designId && ' · Custom'}</p>
                     <p className="text-muted">{GARMENT_COLOURS[i.colour].name} · {i.size}</p>

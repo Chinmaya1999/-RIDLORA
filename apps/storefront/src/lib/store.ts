@@ -18,6 +18,7 @@ export interface CartItem {
   price: number;
   designId?: string;
   preview?: string;
+  photo?: string;
 }
 
 export const lineKey = (i: Pick<CartItem, 'section' | 'slug' | 'colour' | 'size' | 'designId'>) =>
