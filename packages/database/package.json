@@ -1,0 +1,24 @@
+{
+  "name": "@platform/database",
+  "private": true,
+  "version": "0.1.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "push": "node --env-file=../../.env ../../node_modules/prisma/build/index.js db push --skip-generate && node --env-file=../../.env scripts/apply-constraints.mjs",
+    "seed": "npm run build && node --env-file=../../.env dist/seed.js",
+    "sample": "npm run build && node --env-file=../../.env dist/seed-sample.js",
+    "sample:remove": "npm run build && node --env-file=../../.env dist/seed-sample.js --remove"
+  },
+  "dependencies": {
+    "@platform/shared": "*",
+    "@platform/types": "*",
+    "@prisma/client": "6.19.3"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3"
+  }
+}

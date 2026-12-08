@@ -1,0 +1,29 @@
+{
+  "name": "@platform/api",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsc -p tsconfig.json && node --env-file=../../.env --watch dist/main.js",
+    "start": "node dist/main.js",
+    "admin:create": "tsc -p tsconfig.json && node --env-file=../../.env dist/create-admin.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/throttler": "^6.0.0",
+    "@platform/database": "*",
+    "@platform/shared": "*",
+    "@platform/types": "*",
+    "helmet": "^8.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.0",
+    "zod": "^4.0.0",
+    "@platform/design-engine": "*"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0"
+  }
+}

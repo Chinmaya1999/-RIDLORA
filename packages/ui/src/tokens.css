@@ -1,0 +1,81 @@
+/* Design tokens. A brand theme is chosen with data-brand on any ancestor element.
+   These are interface colours; garment colours live in @platform/shared and never change. */
+:root {
+  --surface: #faf9f7;
+  --surface-raised: #ffffff;
+  --ink: #141414;
+  --ink-muted: #5c5a56;
+  --line: #e4e1da;
+  --accent: #141414;
+  --accent-ink: #ffffff;
+  --radius-control: 2px;
+  --tracking-display: -0.02em;
+  --display-case: none;
+  --font-heading: var(--font-sans-base);
+  --font-text: var(--font-sans-base);
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-brand='RIDLORA'] {
+  --surface: #f3f2ee;
+  --ink: #101312;
+  --ink-muted: #51574f;
+  --line: #d9d8d0;
+  --accent: #263c32;
+  --accent-ink: #f0ede5;
+  --radius-control: 0px;
+  --tracking-display: -0.03em;
+  --display-case: uppercase;
+  --font-heading: var(--font-ridlora-display);
+  --font-text: var(--font-sans-base);
+}
+
+[data-brand='MORVIKAFASHION'] {
+  --surface: #fbf7f4;
+  --ink: #221b1d;
+  --ink-muted: #6b5d61;
+  --line: #ecdfda;
+  --accent: #5b2a3c;
+  --accent-ink: #fbf7f4;
+  --radius-control: 999px;
+  --tracking-display: 0em;
+  --display-case: none;
+  --font-heading: var(--font-morvika-display);
+  --font-text: var(--font-morvika-text);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --radius-control: var(--radius-control);
+  --font-display: var(--font-heading);
+  --font-body: var(--font-text);
+}
+
+@layer base {
+  [data-brand] {
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-text);
+  }
+}
+
+.display {
+  font-family: var(--font-heading);
+  letter-spacing: var(--tracking-display);
+  text-transform: var(--display-case);
+  line-height: 0.98;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

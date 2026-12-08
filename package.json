@@ -1,0 +1,46 @@
+{
+  "name": "ridlora-platform",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "clean:appledouble": "node scripts/clean-appledouble.mjs",
+    "build:packages": "npm run build -w @platform/types -w @platform/shared -w @platform/design-engine -w @platform/database",
+    "build": "npm run build:packages && npm run build -w @platform/api -w @platform/storefront -w @platform/admin",
+    "dev:api": "npm run dev -w @platform/api",
+    "dev:storefront": "npm run dev -w @platform/storefront",
+    "dev:admin": "npm run dev -w @platform/admin",
+    "lint": "eslint .",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:packages && vitest run",
+    "verify": "npm run clean:appledouble && npm run lint && npm run typecheck && npm run test && npm run build",
+    "db:generate": "npm run generate -w @platform/database",
+    "db:push": "npm run push -w @platform/database",
+    "db:seed": "npm run seed -w @platform/database",
+    "db:sample": "npm run sample -w @platform/database",
+    "db:sample:remove": "npm run sample:remove -w @platform/database",
+    "mockups": "node scripts/render-mockups.mjs",
+    "admin:create": "npm run build:packages && npm run admin:create -w @platform/api --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@next/eslint-plugin-next": "^16.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^16.0.0",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "~3.2.4",
+    "sharp": "^0.34.0"
+  }
+}

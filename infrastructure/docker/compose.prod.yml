@@ -1,0 +1,36 @@
+# Production services on one server. Put a TLS reverse proxy in front of storefront (port 3000).
+#   docker compose --env-file .env -f infrastructure/docker/compose.prod.yml up -d --build
+x-image: &image
+  build:
+    context: ../..
+    dockerfile: infrastructure/docker/Dockerfile
+    args:
+      SITE_URL: ${SITE_URL}
+  image: ridlora
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *image
+    command: ['node', 'apps/api/dist/main.js']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      COD_ENABLED: ${COD_ENABLED:-true}
+  storefront:
+    <<: *image
+    command: ['npm', 'run', 'start', '-w', '@platform/storefront']
+    environment:
+      API_URL: http://api:4000/api/v1
+      SITE_URL: ${SITE_URL}
+      ALLOW_INDEXING: ${ALLOW_INDEXING:-false}
+    ports: ['127.0.0.1:3000:3000']
+    depends_on: [api]
+  admin:
+    <<: *image
+    command: ['npm', 'run', 'start', '-w', '@platform/admin']
+    depends_on: [api]

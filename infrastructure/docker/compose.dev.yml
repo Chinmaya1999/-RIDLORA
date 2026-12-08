@@ -1,0 +1,18 @@
+# Local services, as an alternative to Atlas. MongoDB runs as a one-node replica set for transactions.
+# DATABASE_URL="mongodb://localhost:27017/RIDLORA?replicaSet=rs0&directConnection=true"
+services:
+  mongo:
+    image: mongo:8.0
+    command: ['--replSet', 'rs0', '--bind_ip_all']
+    ports: ['127.0.0.1:27017:27017']
+    volumes: ['mongo-data:/data/db']
+    healthcheck:
+      test: >
+        mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}).ok }"
+      interval: 10s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    ports: ['127.0.0.1:6379:6379']
+volumes:
+  mongo-data:
