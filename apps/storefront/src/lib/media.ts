@@ -8,8 +8,11 @@ export type View = (typeof VIEWS)[number];
 export const mockup = (brand: BrandCode, garment: GarmentType, colour: ColourCode, view: View = 'front') =>
   `/products/${brand.toLowerCase()}/${GARMENTS[garment].slug}/${GARMENT_COLOURS[colour].slug}-${view}.webp`;
 
+/** Bump when the logo files change, so browsers do not keep showing the cached old ones. */
+const EMBLEM_VERSION = 2;
+
 export const emblem = (brand: BrandCode, onDark = false) =>
-  `/brand/${brand.toLowerCase()}${onDark && brand === 'MORVIKAFASHION' ? '-ivory' : ''}.png`;
+  `/brand/${brand.toLowerCase()}${onDark && brand === 'MORVIKAFASHION' ? '-ivory' : ''}.png?v=${EMBLEM_VERSION}`;
 
 /** The garment alone, on a transparent background. */
 export const cutout = (brand: BrandCode, garment: GarmentType, colour: ColourCode, view: 'front' | 'back' = 'front') =>

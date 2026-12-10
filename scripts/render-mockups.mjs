@@ -253,18 +253,6 @@ async function trimmed(input) {
   return sharp(input).trim({ threshold: 12 }).png().toBuffer();
 }
 
-/** Black-on-white master to a transparent single-colour version; the shapes are untouched. */
-async function singleColour(file, hex) {
-  const { data, info } = await sharp(file).flatten({ background: '#fff' }).greyscale().raw().toBuffer({ resolveWithObject: true });
-  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const out = Buffer.alloc(info.width * info.height * 4);
-  for (let i = 0; i < info.width * info.height; i++) {
-    const alpha = Math.max(0, Math.min(255, (240 - data[i * info.channels]) * 1.15));
-    out.set([...rgb, alpha], i * 4);
-  }
-  return trimmed(await sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer());
-}
-
 /** Lays the logo onto the cloth with a stitched edge shadow and the garment's own light. */
 async function embroider(canvas, shading, logo, at, width, threadTexture) {
   const { data, info } = await sharp(logo).resize({ width: Math.round(width * K) }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -293,10 +281,9 @@ async function embroider(canvas, shading, logo, at, width, threadTexture) {
 // ---------- main ----------
 mkdirSync(`${OUT}/brand`, { recursive: true });
 const turtle = await trimmed('brand-assets/ridlora-turtle-master.png');
-const peacockMaster = 'brand-assets/morvikafashion-peacock-master.jpg';
-const peacockInk = await singleColour(peacockMaster, '#111111');
-const peacockIvory = await singleColour(peacockMaster, '#F0EDE5');
-for (const [name, logo] of [['ridlora', turtle], ['morvikafashion', peacockInk], ['morvikafashion-ivory', peacockIvory]]) {
+const peacock = await trimmed('brand-assets/morvikafashion-peacock-master.png');
+// Both marks are full-colour embroidered patches, used exactly as supplied on every garment colour.
+for (const [name, logo] of [['ridlora', turtle], ['morvikafashion', peacock], ['morvikafashion-ivory', peacock]]) {
   await sharp(logo).resize({ width: 640 }).png().toFile(`${OUT}/brand/${name}.png`);
 }
 
@@ -310,7 +297,6 @@ for (const [brand, { women, backdrop }] of Object.entries(BRANDS)) {
       const model = await sculpt(spec);
       for (const [colour, hex] of Object.entries(COLOURS)) {
         const { data, shading } = paint(model, hex, backdrop);
-        const dark = !['off-white', 'charcoal-grey'].includes(colour);
         const ink = colour === 'off-white' ? '#d8d4c9' : colour === 'jet-black' ? '#262626' : '#e6e2d8';
         const overlays = spec.extras.replaceAll('{ink}', ink)
           + (spec.label ? `<rect x="${spec.label.x - 56}" y="${spec.label.y - 11}" width="112" height="23" fill="#f4f1ea"/><text x="${spec.label.x}" y="${spec.label.y + 4}" text-anchor="middle" font-family="Helvetica, Arial" font-size="${brand === 'ridlora' ? 12 : 8}" letter-spacing="1" fill="#1a1a1a">${brand.toUpperCase()}</text>` : '');
@@ -318,9 +304,8 @@ for (const [brand, { women, backdrop }] of Object.entries(BRANDS)) {
           .composite(overlays ? [{ input: svg(overlays) }] : [])
           .removeAlpha().raw().toBuffer();
         if (spec.logo) {
-          // The turtle is used exactly as supplied. The peacock changes thread colour for contrast.
           if (brand === 'ridlora') await embroider(base, shading, turtle, spec.logo, 124, false);
-          else await embroider(base, shading, dark ? peacockIvory : peacockInk, spec.logo, 100, true);
+          else await embroider(base, shading, peacock, spec.logo, 100, false);
         }
         const full = () => sharp(base, { raw: { width: W, height: H, channels: 3 } });
         await full().resize(1000, 1250).webp({ quality: 84 }).toFile(`${dir}/${colour}-${view}.webp`);
